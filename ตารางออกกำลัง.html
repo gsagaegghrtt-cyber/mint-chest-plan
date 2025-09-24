@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>แผนออกกำลังหน้าอก + ตารางอาหาร (เช็คทำแล้วได้) — 14 วัน</title>
+  <style>
+    :root{
+      --bg:#0b0d10; --card:#151920; --muted:#9fb0c3; --text:#e8eef6; --accent:#7dd3fc; --accent2:#a78bfa; --ok:#34d399; --warn:#fbbf24;
+      --border: #233042;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial,'Noto Sans',sans-serif;background:linear-gradient(180deg,#0b0d10 0%,#0f1420 100%);color:var(--text)}
+    header{position:sticky;top:0;z-index:10;background:rgba(11,13,16,.75);backdrop-filter: blur(8px);border-bottom:1px solid var(--border)}
+    .wrap{max-width:1100px;margin:0 auto;padding:20px}
+    h1{font-size:clamp(20px,3vw,28px);margin:8px 0}
+    .subtitle{color:var(--muted);font-size:14px}
+    .grid{display:grid;grid-template-columns:repeat(7,minmax(210px,1fr));gap:14px}
+    @media(max-width:1200px){.grid{grid-template-columns:repeat(4,1fr)}}
+    @media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}}
+    .card{background:linear-gradient(180deg,rgba(21,25,32,.95),rgba(18,22,30,.95));border:1px solid var(--border);border-radius:16px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+    .day-title{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+    .day-badge{font-weight:700;color:#0b1220;background:linear-gradient(90deg,var(--accent),var(--accent2));padding:2px 8px;border-radius:999px;font-size:12px}
+    .progress{height:8px;background:#0e1723;border-radius:999px;overflow:hidden;border:1px solid var(--border);margin:8px 0 12px}
+    .bar{height:100%;width:0;background:linear-gradient(90deg,var(--ok),#60a5fa);transition:width .25s ease}
+    details{border:1px dashed var(--border);border-radius:12px;padding:8px;margin-top:8px}
+    details>summary{cursor:pointer;color:var(--accent);font-weight:600}
+    ul{list-style:none;padding-left:0;margin:8px 0}
+    li{display:flex;gap:8px;align-items:flex-start;padding:4px 0;border-bottom:1px dashed #1e2a3a}
+    li:last-child{border-bottom:none}
+    .tag{font-size:11px;color:#0b1220;background:#93c5fd;border-radius:999px;padding:2px 6px;margin-left:auto}
+    .meal-tag{background:#a7f3d0}
+    .controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    button{background:linear-gradient(90deg,#1e293b, #0f172a);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:10px;cursor:pointer}
+    button:hover{filter:brightness(1.15)}
+    .today{outline:2px solid var(--warn);box-shadow:0 0 0 4px rgba(251,191,36,.15)}
+    .tiny{font-size:12px;color:var(--muted)}
+    .pill{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--border);border-radius:999px;padding:6px 10px}
+    .legend{display:flex;gap:8px;flex-wrap:wrap}
+    .cta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+    .footer{margin:18px 0 60px;color:var(--muted);font-size:13px}
+    .notice{border-left:4px solid var(--accent);padding:10px 12px;background:#0f1623;border:1px solid var(--border);border-radius:8px}
+    .hr{height:1px;background:var(--border);margin:14px 0}
+  </style>
+  <!-- PWA meta & dynamic manifest (works when served over HTTPS) -->
+  <meta name="theme-color" content="#0b0d10" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAQAAAB7h1Q9AAAAFklEQVR4nO3BMQEAAADCoPVPbQ8HFAAAAAAAAAAA2HkGTgABkq1ywwAAAABJRU5ErkJggg==" />
+  <script>
+    // Create a Manifest dynamically so this can be a single-file app
+    (function(){
+      const manifest = {
+        name: "Chest Plan 14d",
+        short_name: "ChestPlan",
+        description: "14-day chest-focused training + meal plan with progress checks",
+        display: "standalone",
+        start_url: ".",
+        scope: ".",
+        background_color: "#0b0d10",
+        theme_color: "#0b0d10",
+        icons: [
+          { src: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAQAAAB7h1Q9AAAAFklEQVR4nO3BMQEAAADCoPVPbQ8HFAAAAAAAAAAA2HkGTgABkq1ywwAAAABJRU5ErkJggg==", sizes: "192x192", type: "image/png" },
+          { src: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAQAAAB7h1Q9AAAAFklEQVR4nO3BMQEAAADCoPVPbQ8HFAAAAAAAAAAA2HkGTgABkq1ywwAAAABJRU5ErkJggg==", sizes: "512x512", type: "image/png" }
+        ]
+      };
+      const blob = new Blob([JSON.stringify(manifest)], {type:'application/manifest+json'});
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = url;
+      document.head.appendChild(link);
+    })();
+  </script>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>14-Day Chest‑Focused Training + Meal Plan</h1>
+      <div class="subtitle">เป้าหมาย: เสริมกล้ามเนื้อหน้าอก (ทรงสวย กระชับ ท่าทางดีขึ้น) + โภชนาการสมดุล (ไม่ลดทอนสุขภาพฮอร์โมน). 
+        <strong>หมายเหตุ:</strong> ออกกำลังและอาหารไม่สามารถเพิ่มขนาดเต้านมจริง ๆ ได้โดยตรง แต่ช่วยให้ทรงสวย แน่น ฟูลลุค และบุคลิกภาพดีขึ้นได้</div>
+      <div class="cta">
+        <span class="pill"><span>📅</span>เริ่มนับจากวันนี้หรือเลือก “สลับสัปดาห์” เพื่อวนใหม่</span>
+        <button id="resetAll">รีเซ็ตเช็คทั้งหมด</button>
+        <button id="toggleWeek">สลับสัปดาห์ (1 ⇄ 2)</button>
+        <span id="weekLabel" class="pill">สัปดาห์: 1</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="notice">
+      <strong>คำแนะนำความปลอดภัย:</strong> วอร์มอัพก่อน 5–8 นาที, โฟกัสฟอร์มช้า‑คุม, หายใจออกตอนออกแรง, พักระหว่างเซ็ต 60–90 วินาที, และยืดเหยียดหลังฝึก 5 นาที. หากมีอาการปวดแปลก ๆ ให้หยุดและปรึกษาผู้เชี่ยวชาญ
+    </div>
+    <div class="hr"></div>
+
+    <div class="legend tiny">
+      <span class="pill">☑️ = ทำเสร็จแล้ว (ระบบจะจำด้วย LocalStorage)</span>
+      <span class="pill">📈 แถบ = ความคืบหน้าต่อวัน</span>
+      <span class="pill">🍽️ อาหาร = แนวคิดโภชนาการเสริมฮอร์โมนสุขภาพ (ไม่ใช่การรักษา)</span>
+    </div>
+
+    <section id="grid" class="grid" aria-live="polite"></section>
+
+    <section class="footer">
+      <p><strong>โภชนาการโดยรวม:</strong> โปรตีน 1.4–1.8 กรัมต่อน้ำหนักตัว 1 กก./วัน, ไขมันดี (อะโวคาโด, ถั่ว, งา, น้ำมันมะกอก), ใยอาหาร, ผักหลากสี. อาหารที่มีไฟโตเอสโตรเจนธรรมชาติ เช่น ถั่วเหลือง เต้าหู้ เทมเป้ เมล็ดแฟลกซ์ กินได้พอเหมาะเพื่อสมดุลฮอร์โมน (ไม่ใช่เพื่อเพิ่มขนาดโดยตรง). ดื่มน้ำ ≥ 2 ลิตร/วัน และนอน 7–9 ชม.</p>
+      <p class="tiny">เวอร์ชัน: v1.0 • หากอยากแก้ไขเมนู/ท่าออกกำลัง เพิ่ม‑ลดรายการในโค้ดส่วน <code>plans</code> ได้เลย</p>
+    </section>
+  </main>
+
+  <script>
+  // ====== DATA ======
+  // 14 วัน (ไม่ซ้ำกัน) — สัปดาห์ 1 (วัน 1–7) และ สัปดาห์ 2 (วัน 8–14)
+  // โฟกัสกล้ามหน้าอก (เพคทอรัล) + ไหล่หน้า + หลัง + โพสเจอร์ เพื่อซัพพอร์ตทรงอกโดยรวม
+
+  const plans = {
+    week1: [
+      {
+        title: "Day 1 — Push Emphasis",
+        warmup: ["แขนหมุน/ไหล่ 1 นาที","วิดพื้นกำแพง 2×12 ช้า ๆ","ยืดหน้าอกกับประตู 40 วิ"],
+        workout: [
+          {name:"Kneeling Push‑up", detail:"3×8–12 (ช้า 3 วินาทีลง, ดันขึ้น 1 วินาที)"},
+          {name:"Incline Push‑up (โต๊ะ/เคาน์เตอร์)", detail:"3×8–12"},
+          {name:"Chest Fly (ยางยืด)", detail:"3×12–15 โฟกัสบีบช่วงบนสุด"},
+          {name:"Wall Angel", detail:"2×12 เพื่อเปิดอก/ไหล่"}
+        ],
+        cardio:["เดินเร็ว 15 นาที หรือ ปั่นเบา 10 นาที"],
+        cooldown:["ยืดหน้าอกประตู 2×30 วิ","ยืดไหล่หน้า 2×30 วิ"],
+        meals:{
+          breakfast:"โยเกิร์ตรสธรรมชาติ + กราโนลา + เมล็ดแฟลกซ์บด 1 ช้อน + เบอร์รี่",
+          lunch:"ข้าวกล้อง + อกไก่ย่าง + สลัดผักราดน้ำมันมะกอก/งา",
+          snack:"เต้าหู้เย็นราดโชยุอ่อน ๆ + อะโวคาโด 1/2 ผล",
+          dinner:"ปลาแซลมอนย่าง + ควินัว/ข้าวกล้อง + ผัดผักหลากสี",
+        }
+      },
+      {
+        title: "Day 2 — Posture & Upper‑Back",
+        warmup:["Cat‑Cow 8 ครั้ง","Band Pull‑Apart 2×12","ยืดอก/คอ 40 วิ"],
+        workout:[
+          {name:"Row (ยางยืด)", detail:"4×10–12 ดึงให้ศอกกาง ~45°"},
+          {name:"Face Pull (ยางยืด)", detail:"3×12–15 เพื่อไหล่หลัง/สะบัก"},
+          {name:"Scapular Push‑up", detail:"3×10 ฝึกคุมสะบัก"},
+          {name:"Dead Bug", detail:"3×10/ข้าง เสริมแกนกลาง"}
+        ],
+        cardio:["เดินท่อตั้งตรง 15–20 นาที โฟกัสก้าวยาวนุ่ม"],
+        cooldown:["ยืดอก/ปีกหลัง 2×30 วิ","ยืดสะบัก 30 วิ"],
+        meals:{
+          breakfast:"โอเวอร์ไนท์โอ๊ตส์ นมถั่วเหลืองไม่หวาน + กล้วย + อัลมอนด์",
+          lunch:"เต้าหู้ทอดลมร้อน + บรอกโคลี + มันหวานนึ่ง",
+          snack:"ถั่วรวมไม่เค็ม 1 กำมือ",
+          dinner:"เกาเหลาปลา/เต้าหู้ + ข้าวกล้อง 1 ทัพพีครึ่ง",
+        }
+      },
+      {
+        title: "Day 3 — Dumbbell/Load Chest (ถ้ามีอุปกรณ์)",
+        warmup:["ไหล่หมุนยางยืด 2×12","วิดพื้นเข่า 1×10","ยืดอก 30 วิ"],
+        workout:[
+          {name:"DB Chest Press (พื้น/ม้านั่ง)", detail:"4×8–10"},
+          {name:"DB Incline Press (หมอนหนุน)", detail:"3×8–10 เน้นส่วนบน"},
+          {name:"DB Fly (พื้น)", detail:"3×12 ช่วงล่างช้า"},
+          {name:"Plank", detail:"3×30–45 วิ"}
+        ],
+        cardio:["กระโดดเชือกช้า 5×1 นาที (พัก 1 นาที)",],
+        cooldown:["ยืดหน้าอก/ไหล่หน้า 2×30 วิ"],
+        meals:{
+          breakfast:"ไข่คน 2 ฟอง + ผักโขม + ขนมปังโฮลวีต 1 แผ่น",
+          lunch:"สลัดเต้าหู้/ทูน่า + งาญี่ปุ่น + งาขาวคั่ว",
+          snack:"กรีกโยเกิร์ต + น้ำผึ้งนิด + วอลนัต",
+          dinner:"ไก่อบสมุนไพร + ฟักทองนึ่ง + ผัดเห็ดรวม",
+        }
+      },
+      {
+        title: "Day 4 — Active Recovery & Mobility",
+        warmup:["เดินช้า 5 นาที","หายใจลึก เปิดอก"],
+        workout:[
+          {name:"โยคะเปิดอก (Cobra/Sphinx)", detail:"3 รอบ × 30–45 วิ"},
+          {name:"Doorway Pec Stretch", detail:"3×30 วิ แต่ละด้าน"},
+          {name:"Thoracic Rotation", detail:"2×10/ข้าง"}
+        ],
+        cardio:["เดิน 30–40 นาที โซนสบาย"],
+        cooldown:["ยืดคอ/ไหล่/หน้าอก 5 นาที"],
+        meals:{
+          breakfast:"สมูทตี้นมถั่วเหลือง + กล้วย + แฟลกซ์ + ผักใบเขียว",
+          lunch:"แกงส้มกุ้ง/เต้าหู้ + ข้าวกล้อง",
+          snack:"ขนมปังโฮลวีตทาเนยถั่ว 1 แผ่น",
+          dinner:"สเต็กปลา + สลัดผัก + น้ำมันมะกอก",
+        }
+      },
+      {
+        title: "Day 5 — Push Power + Tempo",
+        warmup:["Band External Rotation 2×12","วิดพื้นกำแพง 1×12"],
+        workout:[
+          {name:"Incline Push‑up (เคาน์เตอร์)", detail:"4×AMRAP คุมฟอร์ม"},
+          {name:"Plyo Push‑up to Mat (เบา)", detail:"3×5 หากไหว / หรือเน้นช้าแทน"},
+          {name:"Single‑arm Chest Press (ยางยืด)", detail:"3×10/ข้าง เน้นคอนโทรล"},
+          {name:"Hollow Hold", detail:"3×20–30 วิ"}
+        ],
+        cardio:["ปั่นจักรยาน 15 นาที โซน 2"],
+        cooldown:["ยืดอก/ไหล่ 2×30 วิ"],
+        meals:{
+          breakfast:"โจ๊กข้าวโอ๊ต + ไข่ลวก + ต้นหอมขิง",
+          lunch:"ผัดไทยเส้นหมี่ซอสเบา + เต้าหู้",
+          snack:"นมถั่วเหลืองไม่หวาน 1 แก้ว + กล้วย",
+          dinner:"กุ้งอบวุ้นเส้น/เต้าหู้ผัดพริกเกลือ + ผักนึ่ง",
+        }
+      },
+      {
+        title: "Day 6 — Upper‑Back Focus (สมดุลทรงอก)",
+        warmup:["Band Pull‑Apart 2×12","ยืดปีกหลัง"],
+        workout:[
+          {name:"Single‑arm Row (ดัมเบล/ยาง)", detail:"4×10/ข้าง"},
+          {name:"Reverse Fly (ยาง/ดัมเบลเบา)", detail:"3×12–15"},
+          {name:"YTWL (ไหล่หลัง)", detail:"2×8 แบบช้า"},
+          {name:"Side Plank", detail:"2×30 วิ/ข้าง"}
+        ],
+        cardio:["เดินขึ้นลงบันได 10–12 นาที ช้า‑ปลอดภัย"],
+        cooldown:["ยืดอก/สะบัก 5 นาที"],
+        meals:{
+          breakfast:"แพนเค้กโอ๊ต + น้ำผึ้งนิด + ผลไม้",
+          lunch:"ส้มตำไทย + ไก่ย่าง (ลดหวาน/เค็ม)",
+          snack:"ถั่วลิสงต้ม 1 ถุงเล็ก",
+          dinner:"แกงเขียวหวานไก่/เต้าหู้ (มันน้อย) + ข้าวกล้อง",
+        }
+      },
+      {
+        title: "Day 7 — Chest & Core Combo",
+        warmup:["Jumping Jack เบา 2×30 วิ","ยืดอก 30 วิ"],
+        workout:[
+          {name:"Push‑up (เข่า/เต็ม)", detail:"4×6–10"},
+          {name:"Chest Fly (ยาง/ดัมเบล)", detail:"3×12"},
+          {name:"Pullover (ดัมเบล/ยาง)", detail:"3×10"},
+          {name:"Dead Bug", detail:"3×10/ข้าง"}
+        ],
+        cardio:["เดินเร็ว 20 นาที"],
+        cooldown:["ยืดอก/คอ/ไหล่ 5 นาที"],
+        meals:{
+          breakfast:"ข้าวต้มปลา/เต้าหู้ + ผักลวก",
+          lunch:"ข้าวกล้อง + หมู/เต้าหู้อบ + สลัดผัก",
+          snack:"ผลไม้ + อัลมอนด์",
+          dinner:"ก๋วยเตี๋ยวเส้นเล็กน้ำใส + โปรตีนเลือกได้ (ไม่มัน)",
+        }
+      },
+    ],
+    week2: [
+      {
+        title: "Day 8 — Incline Focus",
+        warmup:["วิดพื้นกำแพง 2×12","ยืดอกประตู"],
+        workout:[
+          {name:"Incline DB/Push‑up สูง", detail:"4×8–12"},
+          {name:"Squeeze Press (ประกบดัมเบล)", detail:"3×10 เน้นบีบกลางอก"},
+          {name:"Cable/Band Crossover", detail:"3×12–15 โฟกัสช่วงบน"},
+          {name:"Bird‑Dog", detail:"3×8/ข้าง"}
+        ],
+        cardio:["ปั่น 12–15 นาที โซนสบาย"],
+        cooldown:["ยืดไหล่หน้า/อก 2×30 วิ"],
+        meals:{
+          breakfast:"ขนมปังโฮลวีต + ไข่ดาวน้ำ 2 ฟอง + อะโวคาโด",
+          lunch:"ยำเต้าหู้หมูสับ/เห็ด + ข้าวกล้อง",
+          snack:"กรีกโยเกิร์ต + เมล็ดแฟลกซ์บด",
+          dinner:"ปลา/เต้าหู้เทอริยากิ + ผักย่าง + ควินัว",
+        }
+      },
+      {
+        title: "Day 9 — Scapula & Posture Reset",
+        warmup:["Foam roll หน้าอก/ไหล่ (ถ้ามี)","Wall Slide 1×12"],
+        workout:[
+          {name:"Prone T/Y/W", detail:"3×8 แต่ละท่า"},
+          {name:"Face Pull (ยาง)", detail:"3×12–15"},
+          {name:"Scap Retraction Hold", detail:"3×20 วิ"},
+          {name:"Bridge", detail:"3×12"}
+        ],
+        cardio:["เดิน 25 นาที โฟกัสแกว่งแขน เปิดอก"],
+        cooldown:["ยืดคอ/ไหล่/อก 5 นาที"],
+        meals:{
+          breakfast:"ข้าวโอ๊ตต้ม + นมถั่วเหลือง + อินทผลัม 2 ลูก",
+          lunch:"ก๋วยเตี๋ยวลุยสวน/โรลผัก + เต้าหู้",
+          snack:"ถั่วพิสตาชิโอ 1 กำมือ",
+          dinner:"ไก่อบ/โปรตีนพืช + สลัดธัญพืช",
+        }
+      },
+      {
+        title: "Day 10 — Chest Strength",
+        warmup:["วิดพื้นเข่า 1×10","External Rotation 2×12"],
+        workout:[
+          {name:"DB Chest Press หนักปานกลาง", detail:"5×5–6 (พัก 90–120 วินาที)"},
+          {name:"Push‑up (เต็ม/เข่า)", detail:"3×AMRAP"},
+          {name:"Fly ช้าเทมโป 3‑1‑1", detail:"3×10–12"},
+          {name:"Side Plank Reach", detail:"2×8/ข้าง"}
+        ],
+        cardio:["HIIT เบา 6 รอบ: 20 วิ เร็ว / 40 วิ ช้า"],
+        cooldown:["ยืดหน้าอกลึก 2×40 วิ"],
+        meals:{
+          breakfast:"ไข่ต้ม 2 + มันเทศนึ่ง + ผักสด",
+          lunch:"ข้าวกล้อง + ปลา/เต้าหู้ผัดขิง",
+          snack:"โปรตีนเชคพืช (หวานน้อย)",
+          dinner:"สลัดควินัว + อะโวคาโด + ธัญพืช",
+        }
+      },
+      {
+        title: "Day 11 — Mobility Flow",
+        warmup:["ชูกล้ามปีก/ไหล่เบา ๆ","หายใจเปิดอก"],
+        workout:[
+          {name:"Yoga Heart‑Opener Flow", detail:"20–25 นาที (Cobra, Camel เบา, Bridge)"},
+          {name:"Doorway Stretch ต่างมุม", detail:"3×30 วิ"}
+        ],
+        cardio:["เดินชิล 30–40 นาที"] ,
+        cooldown:["ยืดทรวงอก/คอ/กล้ามไหล่หน้า"],
+        meals:{
+          breakfast:"สมูทตี้ผักใบ + ผลไม้ + เมล็ดแฟลกซ์",
+          lunch:"ข้าวยำ/บิบิมบับเวอร์ชันเบา + เต้าหู้",
+          snack:"ข้าวโพดต้ม 1 ฝัก",
+          dinner:"ซุปมิโสะ + แซลมอน/เต้าหู้ + สลัด",
+        }
+      },
+      {
+        title: "Day 12 — Push Volume",
+        warmup:["วิดพื้นกำแพง 1×15","ไหล่หมุนยางยืด 2×12"],
+        workout:[
+          {name:"Push‑up (เข่า)", detail:"5×10–12"},
+          {name:"Incline Push‑up", detail:"4×8–12"},
+          {name:"Band Press‑out (Serratus)", detail:"3×12"},
+          {name:"Hollow Rock", detail:"3×20 วิ"}
+        ],
+        cardio:["ปั่น 15 นาที โซน 2–3"],
+        cooldown:["ยืดอก/ไหล่ 5 นาที"],
+        meals:{
+          breakfast:"โยเกิร์ต + กล้วย + ถั่วรวม",
+          lunch:"เส้นบุก/โฮลวีตซอสโทมะโต + ไก่/เต้าหู้",
+          snack:"ส้ม/ผลไม้ตามฤดูกาล",
+          dinner:"ปลาย่าง + ข้าวกล้อง + ผัดผักงาม่วน",
+        }
+      },
+      {
+        title: "Day 13 — Back & Posture (บาลานซ์)",
+        warmup:["Band Pull‑Apart 2×12","Wall Angel 1×12"],
+        workout:[
+          {name:"Row ท่าก้ม (ยาง/ดัมเบล)", detail:"4×10"},
+          {name:"Reverse Fly", detail:"3×12–15"},
+          {name:"Face Pull", detail:"3×12–15"},
+          {name:"Farmer Carry (ถ้าน้ำหนักมี)", detail:"4×30–40 เมตร"}
+        ],
+        cardio:["เดิน 20–25 นาที"],
+        cooldown:["ยืดสะบัก/อก 5 นาที"],
+        meals:{
+          breakfast:"โทสต์อะโวคาโด + ไข่ต้ม",
+          lunch:"เกาเหลาเต้าหู้/เนื้อปลา + ข้าวกล้อง",
+          snack:"นมถั่วเหลืองไม่หวาน + อัลมอนด์",
+          dinner:"สลัดไก่/โปรตีนพืช + ธัญพืช",
+        }
+      },
+      {
+        title: "Day 14 — Chest Finisher & Core",
+        warmup:["Jumping Jack เบา 2×30 วิ","ยืดอก 30 วิ"],
+        workout:[
+          {name:"Push‑up Ladder", detail:"1→5 และย้อนกลับ (พักสั้น)"},
+          {name:"DB/Band Fly", detail:"3×12"},
+          {name:"Pullover", detail:"3×10"},
+          {name:"Plank to Side Plank", detail:"3 รอบ × 30 วิ"}
+        ],
+        cardio:["เดินเร็ว 20–25 นาที"],
+        cooldown:["ยืดอกลึก 2×40 วิ"],
+        meals:{
+          breakfast:"ข้าวโอ๊ต + โปรตีนพืช + ผลไม้",
+          lunch:"ข้าวกล้อง + ปลาย่าง/เต้าหู้ + ผักย่าง",
+          snack:"โยเกิร์ต + เมล็ดแฟลกซ์บด",
+          dinner:"ซุปธัญพืช + สลัดผัก + น้ำมันมะกอก",
+        }
+      },
+    ]
+  };
+
+  // ====== RENDER ======
+  const grid = document.getElementById('grid');
+  let currentWeek = Number(localStorage.getItem('week')||'1');
+  const weekLabel = document.getElementById('weekLabel');
+  const toggleWeekBtn = document.getElementById('toggleWeek');
+  const resetAllBtn = document.getElementById('resetAll');
+
+  function makeKey(dayIndex, itemKey){
+    return `chestplan.v1.w${currentWeek}.d${dayIndex}.${itemKey}`;
+  }
+
+  function countChecks(card){
+    const inputs = card.querySelectorAll('input[type="checkbox"]');
+    let c=0; inputs.forEach(i=>{ if(i.checked) c++; });
+    return {done:c,total:inputs.length};
+  }
+
+  function applyProgress(card){
+    const {done,total} = countChecks(card);
+    const bar = card.querySelector('.bar');
+    bar.style.width = total? `${Math.round(done/total*100)}%` : '0%';
+  }
+
+  function render(){
+    weekLabel.textContent = `สัปดาห์: ${currentWeek}`;
+    grid.innerHTML = '';
+    const dataset = currentWeek===1? plans.week1: plans.week2;
+    dataset.forEach((d,idx)=>{
+      const dayNum = (currentWeek===1? idx+1: idx+8);
+      const card = document.createElement('article');
+      card.className='card';
+
+      // Today highlight (map today within week)
+      const today = new Date();
+      const weekday = today.getDay(); // 0=Sun..6=Sat
+      const map = [7,1,2,3,4,5,6]; // Sun->7
+      const todayWithinWeek = map[weekday];
+      if(todayWithinWeek===((idx+1))) card.classList.add('today');
+
+      card.innerHTML = `
+        <div class="day-title">
+          <span class="day-badge">Day ${dayNum}</span>
+          <div><strong>${d.title}</strong></div>
+        </div>
+        <div class="progress"><div class="bar"></div></div>
+        ${sectionList('วอร์มอัพ', d.warmup, idx, 'warmup')}
+        ${sectionWorkout('เวิร์กเอาต์', d.workout, idx)}
+        ${sectionList('คาร์ดิโอ', d.cardio, idx, 'cardio')}
+        ${sectionList('คูลดาวน์/ยืด', d.cooldown, idx, 'cooldown')}
+        ${mealsBlock(d.meals, idx)}
+        <div class="controls">
+          <button class="dayReset">รีเซ็ตวันนี้</button>
+          <span class="tiny">เคล็ดลับ: ใช้เทมโปช้าในท่าหน้าอก เพื่อรู้สึกบีบช่วงบนมากขึ้น</span>
+        </div>
+      `;
+
+      // restore state + bind events
+      card.querySelectorAll('input[type="checkbox"]').forEach(cb=>{
+        const k = cb.dataset.key;
+        cb.checked = localStorage.getItem(k)==='1';
+        cb.addEventListener('change',()=>{
+          localStorage.setItem(k, cb.checked? '1':'0');
+          applyProgress(card);
+        });
+      });
+
+      card.querySelector('.dayReset').addEventListener('click',()=>{
+        card.querySelectorAll('input[type="checkbox"]').forEach(cb=>{
+          const k = cb.dataset.key; localStorage.removeItem(k); cb.checked=false;
+        });
+        applyProgress(card);
+      });
+
+      applyProgress(card);
+      grid.appendChild(card);
+    });
+  }
+
+  function sectionList(title, items, dayIndex, key){
+    const lis = items.map((t,i)=>{
+      const k = makeKey(dayIndex, `${key}.${i}`);
+      return `<li><input type="checkbox" data-key="${k}" id="${k}"><label for="${k}">${t}</label><span class="tag">${title}</span></li>`;
+    }).join('');
+    return `<details open><summary>${title}</summary><ul>${lis}</ul></details>`;
+  }
+
+  function sectionWorkout(title, items, dayIndex){
+    const lis = items.map((obj,i)=>{
+      const k = makeKey(dayIndex, `wo.${i}`);
+      return `<li><input type="checkbox" data-key="${k}" id="${k}"><label for="${k}"><strong>${obj.name}</strong> — <span class="tiny">${obj.detail}</span></label><span class="tag">เวิร์กเอาต์</span></li>`;
+    }).join('');
+    return `<details open><summary>${title}</summary><ul>${lis}</ul></details>`;
+  }
+
+  function mealsBlock(meals, dayIndex){
+    const entries = Object.entries(meals);
+    const lis = entries.map(([k,v],i)=>{
+      const kk = makeKey(dayIndex, `meal.${k}`);
+      const label = ({breakfast:'มื้อเช้า', lunch:'มื้อกลางวัน', snack:'ของว่าง', dinner:'มื้อเย็น'})[k]||k;
+      return `<li><input type=checkbox data-key="${kk}" id="${kk}"><label for="${kk}"><strong>${label}:</strong> ${v}</label><span class="tag meal-tag">อาหาร</span></li>`;
+    }).join('');
+    const waterKey = makeKey(dayIndex,'habit.water');
+    const sleepKey = makeKey(dayIndex,'habit.sleep');
+    return `
+      <details open>
+        <summary>โภชนาการวันนี้</summary>
+        <ul>${lis}
+          <li><input type=checkbox data-key="${waterKey}" id="${waterKey}"><label for="${waterKey}">ดื่มน้ำ ≥ 2 ลิตร</label><span class="tag meal-tag">นิสัย</span></li>
+          <li><input type=checkbox data-key="${sleepKey}" id="${sleepKey}"><label for="${sleepKey}">นอน 7–9 ชั่วโมง</label><span class="tag meal-tag">นิสัย</span></li>
+        </ul>
+      </details>`;
+  }
+
+  toggleWeekBtn.addEventListener('click',()=>{
+    currentWeek = currentWeek===1?2:1;
+    localStorage.setItem('week', String(currentWeek));
+    render();
+  });
+
+  resetAllBtn.addEventListener('click',()=>{
+    if(confirm('ล้างเช็คทุกสัปดาห์ทั้งหมด?')){
+      Object.keys(localStorage).forEach(k=>{ if(k.startsWith('chestplan.v1')) localStorage.removeItem(k); });
+      render();
+    }
+  });
+
+  render();
+  </script>
+  <script>
+  // ===== PWA Service Worker (single-file via Blob) =====
+  if ('serviceWorker' in navigator) {
+    const swCode = `const CACHE='chestplan-v1';
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./'])))});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.map(k=>k!==CACHE&&caches.delete(k)))))});
+self.addEventListener('fetch',e=>{const req=e.request; e.respondWith(caches.match(req).then(r=>r||fetch(req).then(res=>{const copy=res.clone(); caches.open(CACHE).then(c=>c.put(req,copy)); return res;})).catch(()=>caches.match('./')))});`;
+    const blob = new Blob([swCode], {type:'text/javascript'});
+    const swUrl = URL.createObjectURL(blob);
+    navigator.serviceWorker.register(swUrl);
+  }
+
+  // ===== Add-To-Home-Screen (Android) =====
+  (function(){
+    const cta = document.querySelector('.cta');
+    let deferredPrompt = null;
+    const btn = document.createElement('button');
+    btn.id='installBtn';
+    btn.textContent='ติดตั้งเป็นแอป';
+    btn.style.display='none';
+    cta && cta.appendChild(btn);
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      btn.style.display='inline-flex';
+    });
+
+    btn.addEventListener('click', async ()=>{
+      if(!deferredPrompt) return;
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      btn.style.display='none';
+    });
+  })();
+  </script>
+</body>
+</html>
